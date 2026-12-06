@@ -179,7 +179,7 @@ class RemovalTest {
         assertEquals("done", r.state); assertTrue(r.dry_run)
         assertEquals(emptyList(), env.writes)
         val log = auditText(r)
-        assertTrue("Would unmonitor it in Radarr and delete 1 file" in log, log)
+        assertTrue("Would remove it from Radarr and delete 1 file" in log, log)
         assertTrue("Would keep movie.a seeding until" in log, log) // seeded 1 day of 14
         assertTrue(db.audit(100, r.id).filter { it.action != "marked" }.all { it.dry_run })
         assertTrue(db.removalTorrents(r.id!!).isEmpty()) // nothing recorded as deleted in a dry run
@@ -192,8 +192,7 @@ class RemovalTest {
         var r = removalOf(movie().id!!)
         assertEquals("waiting_seed", r.state)
         assertEquals(listOf(
-            """PUT radarr/api/v3/movie/editor {"movieIds":[10],"monitored":false}""",
-            """DELETE radarr/api/v3/moviefile/bulk {"movieFileIds":[1]}""",
+            """DELETE radarr/api/v3/movie/10?deleteFiles=true&addImportExclusion=false""",
         ), env.writes)
         val rt = db.removalTorrents(r.id!!).single()
         assertEquals("pending", rt.state); assertEquals("t", rt.tracker_host)
@@ -270,12 +269,12 @@ class RemovalTest {
     @Test fun failureThenRetry() = runBlocking {
         settings("dry_run" to false)
         seeded(30)
-        env.overrides["radarr" to "/api/v3/movie/editor"] = HttpStatusCode.InternalServerError to "{}"
+        env.overrides["radarr" to "/api/v3/movie/10"] = HttpStatusCode.InternalServerError to "{}"
         val id = Removals.mark(listOf(movie().id!!), now = t0).marked.single().id!!
         var r = Removals.removeNow(id, now = days(1))
         assertEquals("failed", r.state); assertNotNull(r.error)
         assertTrue(env.writes.none { it.contains("torrents/delete") }) // stopped before the torrents
-        env.overrides.remove("radarr" to "/api/v3/movie/editor")
+        env.overrides["radarr" to "/api/v3/movie/10"] = HttpStatusCode.OK to """{"id": 10}"""
         r = Removals.removeNow(id, now = days(1))
         assertEquals("done", r.state)
         assertNull(r.error)
@@ -313,8 +312,7 @@ class RemovalTest {
         assertEquals("done", r["marked"]!!.jsonArray.single().jsonObject.str("state"))
         assertEquals(setOf(show().id.toString()), r["refused"]!!.jsonObject.keys)
         assertEquals(listOf(
-            """PUT radarr/api/v3/movie/editor {"movieIds":[10],"monitored":false}""",
-            """DELETE radarr/api/v3/moviefile/bulk {"movieFileIds":[1]}""",
+            """DELETE radarr/api/v3/movie/10?deleteFiles=true&addImportExclusion=false""",
             "POST qbit/api/v2/torrents/delete hashes=abc123&deleteFiles=true",
         ), env.writes) // and nothing to Plex
     }

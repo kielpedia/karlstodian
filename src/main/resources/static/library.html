@@ -663,7 +663,7 @@ async function removeNotInPlex(ids) {
   if (!confirm(removalInfo.dry_run
       ? `Remove ${n} title${n === 1 ? " that isn't" : "s that aren't"} in Plex (${size})?\n\n${names}\n\nDry run is on, so it's only logged.`
       : `Remove ${n} title${n === 1 ? " that isn't" : "s that aren't"} in Plex (${size}) now?\n\n${names}\n\n` +
-        `Their files are deleted through Radarr/Sonarr, and their torrents once they've seeded long enough. ` +
+        `They're removed from Radarr/Sonarr with their files, and their torrents are deleted once they've seeded long enough. ` +
         `If a title is only missing from Plex because it's matched wrong, fix that in Plex instead. This can't be undone.`)) return false;
   try {
     const r = await api("POST", "/api/removals", { item_ids: ids, now: true });
@@ -959,7 +959,7 @@ $("#drawer").addEventListener("click", async e => {
   if (k) { k.disabled = true; await keepIt(+k.dataset.keep); }
   const rn = e.target.closest("[data-remove-now]");
   if (rn) {
-    if (!confirm(removalInfo.dry_run ? "Run this removal now? Dry run is on, so it's only logged." : "Remove it now? Its files are deleted through Radarr/Sonarr, and its torrents once they've seeded long enough. This can't be undone.")) return;
+    if (!confirm(removalInfo.dry_run ? "Run this removal now? Dry run is on, so it's only logged." : "Remove it now? It's removed from Radarr/Sonarr with its files, and its torrents are deleted once they've seeded long enough. This can't be undone.")) return;
     rn.disabled = true;
     try { await api("POST", `/api/removals/${rn.dataset.removeNow}/remove`); } catch (err) { alert(err.message); }
     await refreshAll(); openItem(state.openId);

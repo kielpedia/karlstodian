@@ -180,7 +180,7 @@ document.body.addEventListener("click", async e => {
   const keep = e.target.closest("[data-keep]"), rem = e.target.closest("[data-remove]");
   if (!keep && !rem) return;
   const btn = keep || rem;
-  if (rem && !confirm(dryRun ? "Run this removal now? Dry run is on, so it's only logged." : "Remove it now? Its files are deleted through Radarr/Sonarr, and its torrents once they've seeded long enough. This can't be undone.")) return;
+  if (rem && !confirm(dryRun ? "Run this removal now? Dry run is on, so it's only logged." : "Remove it now? It's removed from Radarr/Sonarr with its files, and its torrents are deleted once they've seeded long enough. This can't be undone.")) return;
   btn.disabled = true;
   try { await api(keep ? "DELETE" : "POST", keep ? `/api/removals/${keep.dataset.keep}` : `/api/removals/${rem.dataset.remove}/remove`); }
   catch (err) { alert(err.message); }
