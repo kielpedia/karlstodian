@@ -220,7 +220,7 @@ object Removals {
 
     private fun daysText(seconds: Long) = "%.1f days".format(java.util.Locale.ROOT, seconds / 86400.0)
 
-    /** Remove one title: Radarr/Sonarr first (unmonitor + delete files), then its torrents. Each step is logged. */
+    /** Remove one title: Radarr/Sonarr first (delete it with its files), then its torrents. Each step is logged. */
     private suspend fun removeTitle(r: Removal, db: Db, cfg: Settings, now: Instant, early: Boolean) {
         val dry = cfg.dry_run
         fun log(action: String, detail: String) = audit(db, r, action, detail, dry, now)
@@ -231,7 +231,7 @@ object Removals {
             val item = r.item_id?.let(db::item)
             val arrId = item?.arr_id ?: r.item_key.substringAfter(':').toLong()
 
-            // 1. Radarr / Sonarr: stop searching for it, then delete its files
+            // 1. Radarr / Sonarr: delete the movie / series with its files, so it isn't searched for again
             val app = if (r.kind == "movie") "Radarr" else "Sonarr"
             val client: ArrClient? = if (r.kind == "movie") cfg.radarr_url.takeIf { it.isNotEmpty() }?.let { RadarrClient(it, cfg.radarr_api_key) }
                 else cfg.sonarr_url.takeIf { it.isNotEmpty() }?.let { SonarrClient(it, cfg.sonarr_api_key) }
@@ -240,11 +240,11 @@ object Removals {
                 if (c.find(arrId) == null) log("arr", "Already gone from $app")
                 else {
                     val files = c.fileIds(arrId)
-                    if (dry) log("arr", "Would unmonitor it in $app and delete ${files.size} file${if (files.size == 1) "" else "s"} (${humanBytes(r.size_bytes)})")
+                    val what = "${files.size} file${if (files.size == 1) "" else "s"} (${humanBytes(r.size_bytes)})"
+                    if (dry) log("arr", "Would remove it from $app and delete $what")
                     else {
-                        c.unmonitor(arrId)
-                        c.deleteFiles(files)
-                        log("arr", "Unmonitored in $app and deleted ${files.size} file${if (files.size == 1) "" else "s"} (${humanBytes(r.size_bytes)})")
+                        c.remove(arrId)
+                        log("arr", "Removed from $app and deleted $what")
                     }
                 }
             }

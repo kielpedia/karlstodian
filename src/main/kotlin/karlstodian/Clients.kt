@@ -227,10 +227,11 @@ abstract class ArrClient(url: String, apiKey: String, verify: Boolean?, timeout:
     abstract suspend fun find(id: Long): JsonObject?
     /** Ids of the movie's / series' current files. */
     abstract suspend fun fileIds(id: Long): List<Long>
-    /** Stop searching for it, keeping the entry. */
-    abstract suspend fun unmonitor(id: Long)
-    /** Delete files from disk (through Radarr/Sonarr, so their database stays in step). */
-    abstract suspend fun deleteFiles(fileIds: List<Long>)
+    /**
+     * Delete the movie / series from Radarr/Sonarr together with its files, so nothing is left
+     * that could be searched for again. No import-list exclusion: it can still be requested later.
+     */
+    abstract suspend fun remove(id: Long)
 
     protected suspend fun findAt(path: String): JsonObject? = try {
         get(path).jsonObject
@@ -238,10 +239,6 @@ abstract class ArrClient(url: String, apiKey: String, verify: Boolean?, timeout:
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
-    protected fun idsBody(field: String, ids: List<Long>, extra: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
-        putJsonArray(field) { ids.forEach { add(it) } }
-        extra()
-    }
     suspend fun tags(): Map<Long, String> = get("/api/v3/tag").arr.associate { it.obj.long("id")!! to (it.obj.str("label") ?: "") }
 
     /** All "imported from download client" history records. Each carries the torrent hash
@@ -275,11 +272,8 @@ class RadarrClient(url: String, apiKey: String, verify: Boolean? = null, timeout
     override suspend fun find(id: Long) = findAt("/api/v3/movie/$id")
     override suspend fun fileIds(id: Long): List<Long> =
         get("/api/v3/moviefile", mapOf("movieId" to id)).arr.mapNotNull { it.obj.long("id") }
-    override suspend fun unmonitor(id: Long) {
-        send(HttpMethod.Put, "/api/v3/movie/editor", body = idsBody("movieIds", listOf(id)) { put("monitored", false) })
-    }
-    override suspend fun deleteFiles(fileIds: List<Long>) {
-        if (fileIds.isNotEmpty()) send(HttpMethod.Delete, "/api/v3/moviefile/bulk", body = idsBody("movieFileIds", fileIds))
+    override suspend fun remove(id: Long) {
+        send(HttpMethod.Delete, "/api/v3/movie/$id", mapOf("deleteFiles" to true, "addImportExclusion" to false))
     }
 }
 
@@ -292,11 +286,8 @@ class SonarrClient(url: String, apiKey: String, verify: Boolean? = null, timeout
 
     override suspend fun find(id: Long) = findAt("/api/v3/series/$id")
     override suspend fun fileIds(id: Long): List<Long> = episodeFiles(id).mapNotNull { it.long("id") }
-    override suspend fun unmonitor(id: Long) {
-        send(HttpMethod.Put, "/api/v3/series/editor", body = idsBody("seriesIds", listOf(id)) { put("monitored", false) })
-    }
-    override suspend fun deleteFiles(fileIds: List<Long>) {
-        if (fileIds.isNotEmpty()) send(HttpMethod.Delete, "/api/v3/episodefile/bulk", body = idsBody("episodeFileIds", fileIds))
+    override suspend fun remove(id: Long) {
+        send(HttpMethod.Delete, "/api/v3/series/$id", mapOf("deleteFiles" to true, "addImportListExclusion" to false))
     }
 
     /** Episode files for every series, 8 requests at a time. */

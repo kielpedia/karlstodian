@@ -277,8 +277,8 @@ class ScanTest {
     }
 
     @Test fun clientWriteCalls() = runBlocking {
-        RadarrClient("http://radarr", "k").use { it.unmonitor(10); it.deleteFiles(listOf(1, 2)); it.deleteFiles(emptyList()) }
-        SonarrClient("http://sonarr", "k").use { it.unmonitor(20); it.deleteFiles(listOf(5)) }
+        RadarrClient("http://radarr", "k").use { it.remove(10) }
+        SonarrClient("http://sonarr", "k").use { it.remove(20) }
         QbitClient("http://qbit", "u", "p").use { it.deleteWithData(listOf("abc123", "def456")) }
         PlexClient("http://plex", "t").use { p ->
             p.createCollection("1", "Leaving Soon", 1, "MID", listOf("900", "901"))
@@ -287,10 +287,8 @@ class ScanTest {
             p.deleteCollection("55")
         }
         assertEquals(listOf(
-            """PUT radarr/api/v3/movie/editor {"movieIds":[10],"monitored":false}""",
-            """DELETE radarr/api/v3/moviefile/bulk {"movieFileIds":[1,2]}""",
-            """PUT sonarr/api/v3/series/editor {"seriesIds":[20],"monitored":false}""",
-            """DELETE sonarr/api/v3/episodefile/bulk {"episodeFileIds":[5]}""",
+            "DELETE radarr/api/v3/movie/10?deleteFiles=true&addImportExclusion=false",
+            "DELETE sonarr/api/v3/series/20?deleteFiles=true&addImportListExclusion=false",
             "POST qbit/api/v2/torrents/delete hashes=abc123|def456&deleteFiles=true",
             "POST plex/library/collections?type=1&title=Leaving Soon&smart=0&sectionId=1&uri=server://MID/com.plexapp.plugins.library/library/metadata/900,901",
             "PUT plex/library/collections/55/items?uri=server://MID/com.plexapp.plugins.library/library/metadata/902",

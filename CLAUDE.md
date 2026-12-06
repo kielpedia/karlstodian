@@ -39,7 +39,8 @@ repo and on the server.
   Datetimes stored as naive UTC text, booleans 0/1 (SQLAlchemy's format). New columns go in `MIGRATIONS`.
 - `Removal.kt`: the removal workflow. `mark` puts titles in Leaving Soon (grace period, Plex
   collection per library section via `syncLeavingSoon`); `processDue` (hourly + after each scan)
-  cancels watched/protected ones, removes due ones (Radarr/Sonarr unmonitor + delete files, then
+  cancels watched/protected ones, removes due ones (deletes the movie/series from Radarr/Sonarr with its files, no import-list
+  exclusion, then
   torrents with data once seeded `seed_min_days`/`seed_rules`), and finishes seeding torrents.
   Dry run (default on) only writes "would ..." audit lines. Tables `removal`, `removaltorrent`, `audit`.
 - `Suggest.kt`: after each scan (and on settings save) flags removal candidates on `item`
@@ -91,7 +92,8 @@ Keep the `PRUNER_*` env prefix and `data/pruner.db` - renaming would orphan exis
 - Seed-time guard is a stretch goal; ratio/seeding_time from qBittorrent are stored.
 - Settings are entered in the web UI, not files.
 - Deletes, when built: dry-run by default, "Leaving Soon" Plex collection with a grace period,
-  then delete via Radarr/Sonarr (deleteFiles + unmonitor) and remove the torrent+data in qBittorrent.
+  then delete via Radarr/Sonarr (the whole movie/series entry with deleteFiles, so nothing is left
+  monitored that would be downloaded again; Dec 2026) and remove the torrent+data in qBittorrent.
 - Runs in **its own Debian LXC** (only that LXC needs a JVM), LAN-only behind the owner's Caddy,
   no login (owner's choice). The owner runs all server commands; give exact commands.
 
